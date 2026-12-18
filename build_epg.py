@@ -14,20 +14,21 @@ EPG_SOURCES = [
     "https://epgtalk.com" + "/Sports_guide.xml.gz",
 ]
 
-
 def clean_name(name):
   name = re.sub(
-      r"^(CA\s*\|\s*|CA:\s*|CA\s*-\s*|US\s*\|\s*)", "", name, flags=re.IGNORECASE
+      r"^(CA-[A-Z0-9]+\s*\|?\s*|US-[A-Z0-9]+\s*\|?\s*|CA\s*\|\s*|CA:\s*|CA\s*-\s*|US\s*\|\s*|USA\s*\|\s*|US:\s*|US\s*-\s*)",
+      "",
+      name,
+      flags=re.IGNORECASE,
   )
   name = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", name)
   name = re.sub(
-      r"\b(HD|FHD|UHD|4K|SD|60FPS|H265|HEVC|BACKUP|RAW|CANADA|CA|TV|CHANNEL|NETWORK)\b",
+      r"\b(HD|FHD|UHD|4K|SD|60FPS|H265|HEVC|BACKUP|RAW|CANADA|CA|USA|US|TV|CHANNEL|NETWORK)\b",
       "",
       name,
       flags=re.IGNORECASE,
   )
   return re.sub(r"[^a-zA-Z0-9]", "", name).lower()
-
 
 with open("channels.json", "r", encoding="utf-8") as f:
   my_channels = json.load(f)
