@@ -2,14 +2,9 @@ from collections import defaultdict
 from difflib import get_close_matches
 import gzip
 import json
-import os
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
-
-SERVER = os.environ["XC_SERVER"]
-USERNAME = os.environ["XC_USER"]
-PASSWORD = os.environ["XC_PASS"]
 
 EPG_SOURCES = [
     "https://www.open-epg.com" + "/files/canada.xml.gz",
@@ -19,10 +14,6 @@ EPG_SOURCES = [
     "https://epgtalk.com" + "/Sports_guide.xml.gz",
 ]
 
-def fetch_json(url):
-  req = urllib.request.Request(url, headers={"User-Agent": "TiviMate/4.7.0"})
-  with urllib.request.urlopen(req, timeout=30) as r:
-    return json.loads(r.read().decode("utf-8", errors="ignore"))
 
 def clean_name(name):
   name = re.sub(
@@ -37,25 +28,9 @@ def clean_name(name):
   )
   return re.sub(r"[^a-zA-Z0-9]", "", name).lower()
 
-cats = fetch_json(
-    f"{SERVER}/player_api.php?username={USERNAME}&password={PASSWORD}&action=get_live_categories"
-)
-ca_cats = [
-    c["category_id"]
-    for c in cats
-    if c.get("category_name", "").startswith("CA |")
-]
 
-my_channels = defaultdict(set)
-for cid in ca_cats:
-  streams = fetch_json(
-      f"{SERVER}/player_api.php?username={USERNAME}&password={PASSWORD}&action=get_live_streams&category_id={cid}"
-  )
-  for s in streams:
-    epg_id = (s.get("epg_channel_id") or "").strip()
-    name = (s.get("name") or "").strip()
-    if epg_id and name:
-      my_channels[clean_name(name)].add(epg_id)
+with open("channels.json", "r", encoding="utf-8") as f:
+  my_channels = json.load(f)
 
 out_tv = ET.Element("tv")
 matched_ids = set()
@@ -77,8 +52,8 @@ for src in EPG_SOURCES:
     epg_keys = list(epg_map.keys())
     id_remap = defaultdict(list)
 
-    for my_clean, epg_id_set in my_channels.items():
-      unmatched = [eid for eid in epg_id_set if eid not in matched_ids]
+    for my_clean, epg_id_list in my_channels.items():
+      unmatched = [eid for eid in epg_id_list if eid not in matched_ids]
       if not unmatched or not my_clean:
         continue
       match = (
@@ -107,8 +82,8 @@ for src in EPG_SOURCES:
           new_prog = ET.fromstring(ET.tostring(prog))
           new_prog.set("channel", new_id)
           out_tv.append(new_prog)
-  except Exception:
-    pass
+  except Exception as e:
+    print(f"Skipped {src}: {e}")
 
 print(f"Matched {len(matched_ids)} unique EPG IDs!")
 with gzip.open("my_canada_epg.xml.gz", "wb") as f:
